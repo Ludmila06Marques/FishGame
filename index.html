@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Pescaria das Lembranças 🎣</title>
+<style>
+  :root{
+    --areia:#f4d59a; --areia2:#e6bd77;
+    --madeira:#7a4b2b; --madeira2:#5c3620;
+    --texto:#3b2a17;
+    --dourado:#ffd23f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    background:#0b1f3a;
+    color:var(--texto);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    user-select:none;
+  }
+  /* Palco: mantém proporção 16:9 e centraliza */
+  #palco{
+    position:relative;
+    width:100vw; height:100vh;
+    max-width:calc(100vh * 16 / 9);
+    max-height:calc(100vw * 9 / 16);
+    margin:auto;
+    box-shadow:0 0 0 4px #123 , 0 20px 60px rgba(0,0,0,.6);
+    overflow:hidden;
+    background:#8fd0e8;
+  }
+  canvas{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    display:block;
+    cursor:pointer;
+  }
+  /* Camadas de interface por cima do canvas */
+  .tela{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    text-align:center;
+    padding:1.5% 6%;
+    gap:1vh;
+    overflow-y:auto;   /* rola se o conteúdo for mais alto que a tela (não corta) */
+  }
+  .escondido{display:none !important;}
+  .fundoEscuro{background:rgba(10,25,50,.82); backdrop-filter:blur(2px);}
+  .cartao{
+    background:linear-gradient(#fff7e6,#ffe9c2);
+    border:6px solid var(--madeira);
+    border-radius:14px;
+    box-shadow:0 10px 0 var(--madeira2), 0 22px 40px rgba(0,0,0,.5);
+    padding:4% 6%;
+    max-width:560px; width:92%;
+    color:var(--texto);
+  }
+  h1{font-size:clamp(24px,5.2vw,46px); margin:.2em 0; color:#0b3a5b; text-shadow:2px 2px 0 #fff;}
+  h2{font-size:clamp(20px,4vw,34px); margin:.2em 0; color:var(--madeira2);}
+  p{font-size:clamp(15px,2.5vw,20px); line-height:1.5; margin:.4em 0;}
+  .sub{color:#0b3a5b;font-weight:bold}
+  .assinatura{font-style:italic; opacity:.85}
+  .emojiGrande{font-size:clamp(48px,12vw,90px); line-height:1; filter:drop-shadow(0 4px 0 rgba(0,0,0,.25));}
+  /* no card da lembrança o emoji é menor pra sobrar espaço pra foto GRANDE */
+  #telaLembranca .emojiGrande{font-size:clamp(26px,5vw,42px); margin:.2vh 0;}
+  #telaLembranca .cartao, #telaPergunta .cartao{padding:2% 5%;}
+  #telaLembranca .sub, #telaPergunta .sub{font-size:clamp(12px,2vw,15px); margin:.2em 0;}
+  button{
+    font-family:inherit; font-weight:bold;
+    font-size:clamp(16px,3vw,22px);
+    color:#fff; background:linear-gradient(#ff8a3d,#e5621b);
+    border:none; border-bottom:5px solid #b3480f;
+    border-radius:12px; padding:.7em 1.4em;
+    cursor:pointer; letter-spacing:.5px;
+    transition:transform .06s ease, filter .1s ease;
+    box-shadow:0 8px 20px rgba(0,0,0,.35);
+  }
+  button:hover{filter:brightness(1.06)}
+  button:active{transform:translateY(3px); border-bottom-width:2px;}
+  .instr{
+    background:rgba(255,255,255,.85); border-radius:12px; padding:2% 4%;
+    max-width:560px; width:92%; color:var(--texto);
+  }
+  .instr b{color:var(--madeira2)}
+  .reserva{
+    background:#fff; border:3px dashed #e5621b; border-radius:12px;
+    padding:3% 5%; margin-top:1vh;
+  }
+  .reserva .linha{display:flex; gap:.5em; justify-content:center; align-items:baseline; flex-wrap:wrap; font-size:clamp(16px,3vw,24px);}
+  .reserva .rot{color:#e5621b; font-weight:bold; text-transform:uppercase; font-size:.72em; letter-spacing:1px}
+  .reserva .val{font-weight:bold; color:#0b3a5b}
+  .coracoesFinal{font-size:clamp(20px,5vw,34px)}
+  /* Marca d'água discreta de fase, canto */
+  .badgeEditar{
+    position:absolute; bottom:6px; right:8px;
+    font-size:11px; color:rgba(255,255,255,.55);
+    background:rgba(0,0,0,.25); padding:2px 6px; border-radius:6px;
+    pointer-events:none;
+  }
+  @keyframes flutuar{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  .flutua{animation:flutuar 2.4s ease-in-out infinite}
+  @keyframes brilho{0%,100%{filter:drop-shadow(0 0 0 var(--dourado))}50%{filter:drop-shadow(0 0 18px var(--dourado))}}
+  .brilha{animation:brilho 1.4s ease-in-out infinite}
+
+  /* foto do seu amor (polaroid) que aparece na pescaria e nos cartões.
+     Dimensionada pela ALTURA disponível: grande, mas sem gerar scroll. */
+  .fotoPesca{
+    height:clamp(150px,40vh,340px); aspect-ratio:1/1; width:auto; max-width:88%;
+    object-fit:cover; object-position:center 30%;
+    border:5px solid #fff; border-radius:8px; background:#fff;
+    box-shadow:0 8px 0 rgba(0,0,0,.18), 0 14px 26px rgba(0,0,0,.4);
+    transform:rotate(-3deg);
+    margin:0 auto .4vh;
+  }
+  @keyframes surge{0%{transform:scale(.4) rotate(-14deg);opacity:0}70%{transform:scale(1.08) rotate(-3deg)}100%{transform:scale(1) rotate(-3deg);opacity:1}}
+  .surge{animation:surge .5s cubic-bezier(.2,1.3,.4,1) both}
+
+  /* foto do casal na tela inicial (também dimensionada pela altura) */
+  .fotoCasal{
+    height:clamp(140px,30vh,260px); aspect-ratio:1/0.9; width:auto; max-width:82%;
+    object-fit:cover; object-position:center 35%;
+    border:5px solid #fff; border-radius:10px; background:#fff;
+    box-shadow:0 8px 0 rgba(0,0,0,.15), 0 14px 26px rgba(0,0,0,.45);
+    transform:rotate(-2deg); margin:0 auto .3vh;
+  }
+  /* tela inicial mais compacta (pra não cortar em telas baixas) */
+  #telaInicio .cartao{padding:2.5% 6%;}
+  #telaInicio h1{font-size:clamp(20px,4.2vw,38px); margin:.1em 0;}
+  #telaInicio .sub{font-size:clamp(13px,2.2vw,17px);}
+  #telaInicio .instr{padding:1.6% 4%;}
+  #telaInicio .instr p{font-size:clamp(12px,1.9vw,16px); line-height:1.35; margin:.3em 0;}
+
+  /* tela de conquista compacta + álbum de miniaturas */
+  #telaConquista .cartao{padding:2% 5%;}
+  #telaConquista h2{font-size:clamp(16px,3.4vw,26px); margin:.2em 0;}
+  #telaConquista .sub{font-size:clamp(12px,2vw,15px); margin:.2em 0;}
+  #telaConquista .emojiGrande{font-size:clamp(30px,6vw,52px); margin:.1vh 0;}
+  .galeria{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(70px,1fr));
+    gap:6px; width:100%; max-height:44vh; overflow-y:auto;
+    margin:1vh 0; padding:3px;
+  }
+  .galItem{display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .galItem img, .galItem .galPh{
+    width:100%; aspect-ratio:1/1; object-fit:cover;
+    border-radius:8px; border:2px solid #fff; background:#ffe9c2;
+    box-shadow:0 3px 8px rgba(0,0,0,.3);
+  }
+  .galItem .galPh{display:flex; align-items:center; justify-content:center; font-size:26px;}
+  .galItem span{font-size:9px; line-height:1.15; color:var(--texto); text-align:center; max-height:2.4em; overflow:hidden;}
+
+  /* confete/corações na revelação final */
+  #confete{position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:6;}
+  .confPeca{position:absolute; top:-8%; font-size:22px; will-change:transform; animation:cair linear forwards;}
+  @keyframes cair{
+    0%{transform:translateY(-10vh) rotate(0deg); opacity:1}
+    100%{transform:translateY(112vh) rotate(720deg); opacity:1}
+  }
+
+  /* botões de resposta da pergunta */
+  .opcoes{display:flex; flex-direction:column; gap:1.4vh; width:100%; max-width:440px; margin:1vh auto 0;}
+  .opcoes button{
+    width:100%; background:linear-gradient(#ffffff,#ffe9c2); color:var(--texto);
+    border:3px solid var(--madeira); border-bottom:5px solid var(--madeira2);
+    text-align:center; font-size:clamp(15px,2.6vw,20px);
+  }
+  .opcoes button:hover{filter:brightness(1.02); background:linear-gradient(#fff,#ffdd9e)}
+  .opcoes button.certa{background:linear-gradient(#b9f6b0,#7fe06f); border-color:#2e8b2e; border-bottom-color:#1f6b1f; color:#123f12}
+  .opcoes button.errada{background:linear-gradient(#ffb3ac,#ff7a6e); border-color:#b3311f; border-bottom-color:#7f1f12; color:#5a120a}
+  .opcoes button:disabled{cursor:default; opacity:.95}
+  .pergTitulo{color:#0b3a5b}
+
+  /* pergunta de ESCREVER */
+  .escrever{display:flex; flex-direction:column; gap:1.4vh; width:100%; max-width:440px; margin:1.4vh auto 0; align-items:stretch;}
+  .escrever input{
+    font-family:inherit; font-size:clamp(16px,3vw,22px); text-align:center;
+    padding:.6em .7em; border-radius:12px; border:3px solid var(--madeira);
+    background:#fffdf8; color:var(--texto); outline:none;
+  }
+  .escrever input:focus{border-color:#e5621b; box-shadow:0 0 0 3px rgba(229,98,27,.25);}
+  .dicaEscrever{min-height:1.2em; margin:.2em 0 0; color:#b3311f; font-weight:bold; font-size:clamp(13px,2.4vw,17px);}
+  @keyframes tremer{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+  .shake{animation:tremer .4s ease}
+
+  /* aviso flutuante (ex.: joga o peixe de volta) */
+  #toast{
+    position:absolute; left:50%; top:16%; transform:translateX(-50%) translateY(-8px);
+    background:rgba(11,58,91,.94); color:#fff; font-weight:bold;
+    font-size:clamp(15px,2.6vw,20px); padding:.6em 1.1em; border-radius:12px;
+    border:3px solid #ffd23f; box-shadow:0 10px 30px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease;
+    z-index:5; max-width:80%; text-align:center;
+  }
+  #toast.ver{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* botão de som */
+  .btnSom{
+    position:absolute; bottom:8px; left:8px; z-index:7;
+    width:38px; height:38px; padding:0; border-radius:50%;
+    font-size:18px; line-height:1; background:rgba(11,58,91,.85);
+    border:2px solid #ffd23f; border-bottom:2px solid #ffd23f;
+    box-shadow:0 4px 12px rgba(0,0,0,.4); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .btnSom:active{transform:translateY(1px)}
+
+  /* vídeo do peixe de volta pro mar */
+  .videoWrap{display:flex; flex-direction:column; align-items:center; gap:1.2vh;}
+  #videoVolta{
+    max-height:64vh; max-width:82vw; border-radius:14px;
+    border:5px solid #fff; background:#000;
+    box-shadow:0 14px 34px rgba(0,0,0,.6); transform:rotate(-1.5deg);
+  }
+  .videoLegenda{
+    color:#fff; font-weight:bold; font-size:clamp(16px,3vw,24px);
+    text-shadow:0 2px 6px rgba(0,0,0,.6); margin:0;
+  }
+</style>
+</head>
+<body>
+
+<!-- =================================================================== -->
+<!--  💛  EDITE AQUI, VOCÊ  💛                                        -->
+<!--  Troque os textos abaixo pelas lembranças de VERDADE de vocês,       -->
+<!--  os dados da reserva e a sua mensagem final. É só mudar o que está   -->
+<!--  entre aspas. Não precisa mexer em mais nada do código. :)           -->
+<!-- =================================================================== -->
+<script>
+const CONFIG = {
+  // ============================================================
+  //  PERSONALIZE TUDO AQUI — troque pelos SEUS dados e lembranças.
+  //  (As fotos/áudios/vídeo entram como "data URI" base64 ou caminho de arquivo.)
+  // ============================================================
+  jogador: "Fulano",      // quem vai jogar
+  autora:  "Fulana",      // quem preparou a surpresa
+  vidas: 3,
+
+  momentosPorPartida: 8,  // quantas perguntas certas pra ganhar (sorteadas do banco abaixo)
+
+  // Banco de "momentos": cada um vira uma pergunta + um cartão de lembrança.
+  // 3 tipos: múltipla escolha (opcoes+correta), escrever (resposta:[...]) e livre (livre:true).
+  // Adicione uma "foto" em cada um (data URI) pra aparecer no cartão. Aqui vão vazias.
+  momentos: [
+    { emoji:"🍕", pergunta:"O que a gente comeu no primeiro encontro?",
+      opcoes:["Pizza","Sushi","Hambúrguer"], correta:0,
+      titulo:"O primeiro encontro", frase:"O começo de tudo. 💛" },
+    { emoji:"🎬", pergunta:"Qual foi o primeiro filme que vimos juntos?",
+      resposta:["exemplo"],
+      titulo:"Nossa primeira sessão", frase:"Pipoca e a gente no sofá. 🍿" },
+    { emoji:"✈️", pergunta:"Pra onde foi a nossa primeira viagem?",
+      resposta:["exemplo"],
+      titulo:"Primeira aventura", frase:"O primeiro de muitos destinos. 🗺️" },
+    { emoji:"🐱", pergunta:"Quantos bichinhos a gente tem?",
+      opcoes:["2","1","3"], correta:0,
+      titulo:"Nossa família", frase:"Amor de quatro patas. 🐾" },
+    { emoji:"💬", pergunta:"Complete: você é o meu ___",
+      livre:true,
+      titulo:"Do coração", frase:"Qualquer resposta sua vale ouro. 💛" },
+    { emoji:"🎵", pergunta:"Qual é a nossa música?",
+      resposta:["exemplo"],
+      titulo:"Nossa trilha sonora", frase:"Toca e eu penso em você. 🎶" },
+    { emoji:"🌅", pergunta:"Qual foi o lugar mais bonito que visitamos?",
+      livre:true,
+      titulo:"O mais bonito", frase:"O mais bonito é onde a gente tá junto. 😍" },
+    { emoji:"📅", pergunta:"Em que mês a gente começou a namorar?",
+      resposta:["janeiro","fevereiro","marco"],
+      titulo:"Quando viramos nós", frase:"O dia em que tudo mudou. 💫" },
+    { emoji:"🍫", pergunta:"Qual é a nossa sobremesa favorita?",
+      resposta:["exemplo"],
+      titulo:"Guloseima a dois", frase:"Dividir com você é mais doce. 🍰" },
+    { emoji:"❤️", pergunta:"Você lembra desse momento?",
+      opcoes:["Sim 💛","Claro","Sempre"], correta:0,
+      titulo:"Nosso momento", frase:"Mais uma lembrança nossa. 💛" }
+  ],
+
+  // Peixe DOURADO do final -> a pergunta especial e a revelação da surpresa
+  fraseAntesDaRevelacao: "Você aceita [a sua pergunta especial aqui]? 💛",
+  reserva: {
+    restaurante: "Restaurante dos Sonhos",
+    local:       "Sua cidade",     // deixe "" se não quiser mostrar
+    data:        "Sábado, dia tal",
+    hora:        "20:30",
+    mensagemFinal: "Te amo. Vamos criar a próxima lembrança juntos. ❤️"
+  },
+
+  nomesGatos: ["Mimi","Tom"],   // os "gatinhos" que você NÃO pode fisgar
+  artigosGatos: ["a","o"],      // a Mimi (fêmea), o Tom (macho)
+
+  // Mídias VAZIAS neste template. Preencha com data URIs base64 (ou caminhos) das SUAS.
+  // Vazio = o jogo simplesmente não mostra aquela mídia (funciona igual).
+  videos: { volta: "" },
+  audios: { musica: "", gato: "", voltaMar: "" },
+  fotos:  { barco: "", pesca: "", gatos: [], casal: "" }
+};
+</script>
+<!-- =================================================================== -->
+<!--  Fim da parte pra editar. Pode fechar o arquivo depois de salvar.   -->
+<!-- =================================================================== -->
+
+<div id="palco">
+  <canvas id="jogo" width="640" height="360"></canvas>
+
+  <!-- TELA INICIAL -->
+  <div id="telaInicio" class="tela fundoEscuro">
+    <div class="cartao flutua">
+      <img id="fotoCasal" class="fotoCasal escondido" alt="Nós dois" />
+      <div class="emojiGrande" id="emojiInicio">🎣</div>
+      <h1>Pescaria das Lembranças</h1>
+      <p class="sub" id="subInicio">Uma surpresa da você pro seu amor 💛</p>
+    </div>
+    <div class="instr">
+      <p><b>Como jogar:</b> use as <b>setas ← →</b> (ou <b>A / D</b>) pra levar o barquinho, e <b>clique</b> (ou <b>espaço</b>) pra soltar o anzol e fisgar o <b>peixe que brilha</b> ⭐.</p>
+      <p>Aí vem uma <b>pergunta sobre a gente</b> 💛 — acertou, a lembrança é sua! Errou, o peixe <b>volta pro mar</b> 🌊 e você pesca de novo.</p>
+      <p>Mas <b>não fisga os gatinhos</b> 🐱! Se pescar um gatinho sem querer, ele se assusta e você perde um coração ❤️.</p>
+    </div>
+    <button id="btnComecar">Começar a pescar 🎣</button>
+  </div>
+
+  <!-- PERGUNTA (aparece quando pesca o peixe-lembrança) -->
+  <div id="telaPergunta" class="tela fundoEscuro escondido">
+    <div class="cartao">
+      <img id="pergFoto" class="fotoPesca" alt="Alguém pescou!" />
+      <p class="sub">Você fisgou uma lembrança! 🎣</p>
+      <h2 class="pergTitulo" id="pergTexto">Pergunta?</h2>
+      <div class="opcoes" id="pergOpcoes"></div>
+      <div id="pergEscrever" class="escrever escondido">
+        <input id="pergInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escreva a resposta aqui..." />
+        <button id="pergEnviar">Responder ✍️</button>
+        <p id="pergDica" class="dicaEscrever"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARTÃO DE LEMBRANÇA -->
+  <div id="telaLembranca" class="tela fundoEscuro escondido">
+    <div class="cartao">
+      <img id="lembFoto" class="fotoPesca" alt="seu amor" />
+      <div class="emojiGrande" id="lembEmoji">🐟</div>
+      <p class="sub">Acertou! Lembrança desbloqueada 💛</p>
+      <h2 id="lembTitulo">Título</h2>
+      <p id="lembFrase">Frase</p>
+      <button id="btnProxima">Próxima lembrança →</button>
+    </div>
+  </div>
+
+  <!-- VÍDEO: peixe de volta pro mar (resposta errada) -->
+  <div id="telaVideo" class="tela fundoEscuro escondido">
+    <div class="videoWrap">
+      <video id="videoVolta" playsinline preload="auto"></video>
+      <p class="videoLegenda">🌊 De volta pro mar! Pesca de novo 🎣</p>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="telaGameOver" class="tela fundoEscuro escondido">
+    <div class="cartao">
+      <div class="emojiGrande">🪼</div>
+      <h2>Ah, não!</h2>
+      <p id="txtGameOver">Os corações acabaram, seu amor 💛</p>
+      <p>Suas vidas acabaram — a pescaria recomeça <b>do zero</b>! Bora de novo? 🎣</p>
+      <button id="btnTentarDeNovo">Começar tudo de novo 🔁</button>
+    </div>
+  </div>
+
+  <!-- CONQUISTA: 10/10 + álbum das lembranças -->
+  <div id="telaConquista" class="tela fundoEscuro escondido">
+    <div class="cartao">
+      <div class="emojiGrande brilha">🏆</div>
+      <h2 id="conquistaTitulo">Você desbloqueou 10/10 lembranças! 🏆</h2>
+      <p class="sub" id="conquistaSub">Todas as nossas memórias, fisgadas por você 💛</p>
+      <div id="galeria" class="galeria"></div>
+      <button id="btnVerSurpresa">Ver a surpresa 🎁</button>
+    </div>
+  </div>
+
+  <!-- REVELAÇÃO FINAL -->
+  <div id="telaFinal" class="tela fundoEscuro escondido">
+    <div class="cartao">
+      <div class="emojiGrande brilha">⭐</div>
+      <h2 id="fraseRevelacao">A próxima lembrança ainda não aconteceu.</h2>
+      <div class="reserva">
+        <div class="linha"><span class="rot">Onde</span> <span class="val" id="rRest">Restaurante</span></div>
+        <div class="linha" id="rLocalLinha"><span class="rot">Cidade</span> <span class="val" id="rLocal">Cidade</span></div>
+        <div class="linha"><span class="rot">Quando</span> <span class="val" id="rData">Data</span></div>
+        <div class="linha"><span class="rot">Que horas</span> <span class="val" id="rHora">Hora</span></div>
+      </div>
+      <p id="rMsg" style="margin-top:1.2vh">Mensagem final</p>
+      <p class="coracoesFinal">💛🎣💛</p>
+      <p class="assinatura" id="rAssin">com amor, você</p>
+      <button id="btnJogarDeNovo">Jogar de novo 🔁</button>
+    </div>
+  </div>
+
+  <div id="confete"></div>
+  <button id="btnSom" class="btnSom" title="Ligar/desligar som">🔊</button>
+  <div id="toast"></div>
+  <div class="badgeEditar">edite o topo do arquivo p/ personalizar</div>
+</div>
+
+<script>
+"use strict";
+(function(){
+  // ---------- atalhos de interface ----------
+  const $ = id => document.getElementById(id);
+  const canvas = $("jogo");
+  const ctx = canvas.getContext("2d");
+  const W = 640, H = 360;   // mundo lógico (as contas do jogo usam esse tamanho)
+  let scaleX = 1, scaleY = 1;
+  // renderiza na resolução real da tela (nítido/retina) mantendo as coords 640x360
+  function ajustarResolucao(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const rect = canvas.getBoundingClientRect();
+    const cw = Math.max(1, Math.round((rect.width  || W) * dpr));
+    const ch = Math.max(1, Math.round((rect.height || H) * dpr));
+    if(canvas.width!==cw || canvas.height!==ch){ canvas.width=cw; canvas.height=ch; }
+    scaleX = canvas.width / W; scaleY = canvas.height / H;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  }
+  window.addEventListener("resize", ajustarResolucao);
+  ajustarResolucao();
+
+  const SURF = 96;      // linha da água (superfície)
+  const FUNDO = 330;    // areia do fundo
+  const MOMENTOS = CONFIG.momentos || [];
+  const N_PARTIDA = Math.max(1, Math.min(CONFIG.momentosPorPartida || 10, MOMENTOS.length)); // perguntas pra ganhar
+  let momentosUsados = [];   // índices já sorteados nesta partida (pra não repetir)
+  let momentoDaFase = null;  // o momento (pergunta + cartão) da fase atual
+  const PEIXES = ["🐟","🐠","🐡","🐬","🦈","🦞","🐋","🦐"];  // 8 peixes (SEM 🐙 nem 🦑, que parecem polvo)
+  let peixeDaFase = null;    // qual peixe é o alvo desta fase (as iscas falsas usam o mesmo)
+  function sortearMomento(){
+    if(!MOMENTOS.length) return { emoji:"🐟", pergunta:"Você lembra desse momento?", opcoes:["Sim 💛","Claro","Sempre"], correta:0, titulo:"Nosso momento", frase:"Mais uma lembrança nossa. 💛" };
+    let disp = MOMENTOS.map((m,i)=>i).filter(i=>!momentosUsados.includes(i));
+    if(!disp.length){ momentosUsados = []; disp = MOMENTOS.map((m,i)=>i); } // esgotou -> reseta
+    const idx = disp[Math.floor(Math.random()*disp.length)];
+    momentosUsados.push(idx);
+    return MOMENTOS[idx];
+  }
+
+  // ---------- estado do jogo ----------
+  let estado = "inicio"; // inicio | jogando | pergunta | lembranca | gameover | final
+  let fase = 0;          // 0..TOTAL_FASES-1
+  let vidas = CONFIG.vidas;
+  let entidades = [];
+  let spawnTimer = 0;
+  let memoriaViva = false; // já existe um peixe-lembrança na tela?
+  let capturado = null;    // o que o anzol pegou (pendente de resolver)
+  let flashTimer = 0;      // pisca vermelho ao perder vida
+  let tempo = 0;
+  let perguntaAtual = null; // lembrança cuja pergunta está na tela
+  let tentativasErro = 0;   // erros na pergunta escrita atual (2ª chance antes de jogar o peixe de volta)
+  let combo = 0;            // acertos seguidos (sequência) — quebra ao perder vida
+  let melhorCombo = 0;      // maior sequência da partida
+  let desbloqueadas = [];   // momentos ACERTADOS nesta partida (pra galeria/álbum final)
+
+  // ---------- fotos do seu amor ----------
+  const imgBarco = new Image(); imgBarco.src = (CONFIG.fotos && CONFIG.fotos.barco) || "";
+  const imgPesca = new Image(); imgPesca.src = (CONFIG.fotos && CONFIG.fotos.pesca) || "";
+  const imgGatos = ((CONFIG.fotos && CONFIG.fotos.gatos) || []).map(src=>{ const i=new Image(); i.src=src; return i; });
+  const temImg = img => img && img.complete && img.naturalWidth > 0;
+
+  // ---------- música de fundo + som do gato ----------
+  const audioMusica = new Audio((CONFIG.audios && CONFIG.audios.musica) || "");
+  audioMusica.loop = true; audioMusica.volume = 0.32;
+  const somGato = new Audio((CONFIG.audios && CONFIG.audios.gato) || "");
+  somGato.volume = 0.9;
+  let somLigado = true;
+  const somVolta = new Audio((CONFIG.audios && CONFIG.audios.voltaMar) || "");
+  somVolta.volume = 0.95;
+  // só toca a música se ela NÃO estiver tocando (evita sobrepor música em cima de música)
+  function tocarMusica(){ if(somLigado && audioMusica.src && audioMusica.paused){ audioMusica.play().catch(()=>{}); } }
+  function miar(){ if(somLigado && somGato.src){ try{ somGato.currentTime=0; somGato.play().catch(()=>{}); }catch(e){} } }
+  function tocarVolta(){ if(somLigado && somVolta.src){ try{ somVolta.currentTime=0; somVolta.play().catch(()=>{}); }catch(e){} } }
+  // corta os efeitos (miado / volta pro mar) — usado ao trocar de tela/fase
+  function pararEfeitos(){ [somGato, somVolta].forEach(a=>{ try{ a.pause(); a.currentTime=0; }catch(e){} }); }
+  // vídeo do peixe voltando pro mar (resposta errada)
+  const videoVolta = $("videoVolta");
+  if(CONFIG.videos && CONFIG.videos.volta){ try{ videoVolta.src = CONFIG.videos.volta; }catch(e){} }
+  videoVolta.loop = true; videoVolta.muted = true;   // vídeo em loop e SEM som próprio (o som vem do seu áudio)
+  let videoTimeout = null;
+  somVolta.addEventListener("ended", ()=>fimDoVideoVolta());   // quando o seu áudio acaba, volta pro jogo
+
+  // ---------- aviso flutuante ----------
+  let toastTimer = null;
+  function toast(msg, ms){
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("ver");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.classList.remove("ver"), ms||1800);
+  }
+
+  // peixe-coração dá vida extra
+  function ganharVida(){
+    const max = CONFIG.vidas + 2;
+    if(vidas < max){ vidas++; toast("❤️ +1 coração!", 1300); }
+    else toast("❤️ Coração cheio!", 1300);
+  }
+
+  // confete/corações na revelação final
+  let confeteTimer = null;
+  function soltarConfete(){
+    const cont = $("confete"); if(!cont) return;
+    cont.innerHTML = "";
+    const pecas = ["❤️","💛","🎉","💕","⭐","🐟","😻","🎣"];
+    for(let i=0;i<48;i++){
+      const s = document.createElement("span");
+      s.className = "confPeca";
+      s.textContent = pecas[i % pecas.length];
+      s.style.left = (Math.random()*100)+"%";
+      s.style.fontSize = (16 + Math.random()*22)+"px";
+      s.style.animationDuration = (2.6 + Math.random()*2.8)+"s";
+      s.style.animationDelay = (Math.random()*1.3)+"s";
+      cont.appendChild(s);
+    }
+    if(confeteTimer) clearTimeout(confeteTimer);
+    confeteTimer = setTimeout(()=>{ cont.innerHTML=""; }, 8000);
+  }
+  // mini-festa: chuvinha rápida de confete ao acertar uma lembrança (comemoração)
+  let festaTimer = null;
+  function festinha(){
+    const cont = $("confete"); if(!cont) return;
+    const pecas = ["💛","🎉","⭐","💕","🐟","✨"];
+    for(let i=0;i<18;i++){
+      const s = document.createElement("span");
+      s.className = "confPeca";
+      s.textContent = pecas[i % pecas.length];
+      s.style.left = (Math.random()*100)+"%";
+      s.style.fontSize = (16 + Math.random()*18)+"px";
+      s.style.animationDuration = (1.8 + Math.random()*1.6)+"s";
+      s.style.animationDelay = (Math.random()*0.4)+"s";
+      cont.appendChild(s);
+    }
+    if(festaTimer) clearTimeout(festaTimer);
+    festaTimer = setTimeout(()=>{ cont.innerHTML=""; }, 3600);
+  }
+
+  // barco / anzol
+  const barco = { x: W/2, dir: 1, vel: 1.4, y: 74 };
+  // controle do barco: "auto" (vai e volta) | "mouse" (segue o cursor) | "teclado" (setas/A-D)
+  let controle = "auto";
+  let mouseAlvoX = W/2;
+  const teclas = { esq:false, dir:false };
+  let boostTimer = 0;   // frames de velocidade turbo (⚡). Sem boost, o barco é mais lento.
+  const anzol = {
+    ativo:false,        // descendo/subindo?
+    subindo:false,
+    x:W/2, y:SURF, comp:0, // comprimento da linha a partir da superfície
+    velDesce:4.2, velSobe:5.2, max: FUNDO - SURF - 6,
+    presoX:0,           // x travado enquanto age
+  };
+
+  // ---------- áudio simples (bipes retrô) ----------
+  let audioCtx = null;
+  function bip(freq, dur, tipo){
+    if(!audioCtx || !somLigado) return;
+    try{
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = tipo || "square";
+      o.frequency.value = freq;
+      o.connect(g); g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      o.start(t); o.stop(t+dur);
+    }catch(e){}
+  }
+  function somPescar(){ bip(660,0.08); setTimeout(()=>bip(990,0.10),70); }
+  function somDoido(){ bip(180,0.18,"sawtooth"); }
+  function somVitoria(){ bip(523,0.1); setTimeout(()=>bip(659,0.1),100); setTimeout(()=>bip(784,0.16),200); }
+  // som de sequência: um arpejo que sobe conforme o combo cresce
+  function somCombo(n){
+    const esc=[523,587,659,784,880,988,1175,1319];
+    const passos=Math.max(3,Math.min(esc.length, n));
+    for(let i=0;i<passos;i++) setTimeout(()=>bip(esc[Math.min(i,esc.length-1)],0.08,"triangle"), i*55);
+  }
+  // fanfarra da tela de conquista (10/10)
+  function somConquista(){ [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>bip(f,0.18,"triangle"), i*150)); }
+
+  // ---------- dificuldade por fase ----------
+  function dif(){
+    const f = fase; // 0 = primeira
+    return {
+      velPeixe: Math.min(2.3, 1.0 + f*0.28),      // peixes comuns
+      velLembranca: Math.min(3.3, 1.5 + f*0.36),  // o ALVO corre MAIS que todos (foge!)
+      velLixo: Math.min(2.7, 1.1 + f*0.32),
+      intervaloSpawn: Math.max(19, 52 - f*6),     // spawna MUITO (tela cheia)
+      chanceLixo: Math.min(0.66, 0.36 + f*0.06),  // mais gatinhos
+    };
+  }
+
+  // ---------- entidades ----------
+  const EMOJIS_PEIXE = ["🐟","🐠","🐡","🐬","🦈"];
+  const EMOJIS_LIXO  = ["🥾","🪼","🥫","🩴","🧦"];
+
+  function novaEntidade(tipo){
+    const d = dif();
+    const daEsquerda = (tempo % 2 === 0) ? (Math.floor(tempo/13)%2===0) : (Math.floor(tempo/7)%2===0);
+    const dir = daEsquerda ? 1 : -1;
+    const y = SURF + 26 + ((Math.floor(tempo*3) % (FUNDO - SURF - 60)));
+    let e = {
+      tipo, dir,
+      x: dir===1 ? -30 : W+30,
+      y: Math.min(FUNDO-24, Math.max(SURF+22, y)),
+      w: 30, h: 24,
+      bob: (tempo % 100)/100 * Math.PI*2,
+    };
+    if(tipo==="lembranca"){
+      if(!peixeDaFase) peixeDaFase = PEIXES[Math.floor(Math.random()*PEIXES.length)];
+      e.emoji = peixeDaFase;   // peixe aleatório (sem relação com a pergunta)
+      e.vx = dir * (d.velLembranca);
+      e.w = 40; e.h = 34;
+      e.baseY = e.y; e.faseOnda = Math.random()*Math.PI*2;  // o alvo foge em zigue-zague
+    } else if(tipo==="dourado"){
+      e.emoji = "🐟";
+      e.vx = dir * (2.6 + Math.random()*0.9);   // BEM rápido — é o grande final
+      e.w = 44; e.h = 36;
+      e.dourado = true;
+      e.baseY = e.y; e.faseOnda = Math.random()*Math.PI*2;   // foge em zigue-zague forte
+    } else if(tipo==="gato"){
+      const gi = imgGatos.length ? Math.floor(Math.random()*imgGatos.length) : 0;
+      e.gatoIdx = gi;
+      e.gatoNome = (CONFIG.nomesGatos && CONFIG.nomesGatos[gi]) || "gatinho";
+      e.gatoArtigo = (CONFIG.artigosGatos && CONFIG.artigosGatos[gi]) || "o";
+      e.emoji = "🐱"; // reserva caso a foto não carregue
+      e.vx = dir * d.velLixo;
+      e.w = 46; e.h = 38;
+      e.baseY = e.y;                       // gatinhos travessos: nadam em curvas
+      e.faseOnda = Math.random()*Math.PI*2;
+    } else if(tipo==="coracao"){
+      e.emoji = "❤️"; e.coracao = true;    // peixe-coração bônus (vida extra)
+      e.vx = dir * (d.velPeixe*0.9);
+      e.w = 30; e.h = 26;
+    } else if(tipo==="raio"){
+      e.emoji = "⚡"; e.raio = true;        // power-up: 10s de barco rápido
+      e.vx = dir * (d.velPeixe*1.05);
+      e.w = 28; e.h = 30;
+    } else if(tipo==="polvo"){
+      // polvo que rasteja no FUNDO do mar — pescar ele enrola e perde vida
+      e.emoji = "🐙";
+      e.vx = dir * (0.7 + Math.random()*0.5);   // devagar
+      e.w = 40; e.h = 36;
+      e.y = FUNDO - 16;   // pertinho do chão (mas dentro do alcance do anzol)
+    } else if(tipo==="falso"){
+      // isca FALSA: MESMO peixe do alvo, mas com a COR trocada e MAIS LENTA que o alvo
+      e.emoji = peixeDaFase || "🐟";
+      e.hue = 45 + Math.floor(Math.random()*270);   // cor diferente
+      e.vx = dir * d.velPeixe;
+      e.w = 40; e.h = 34;
+    } else { // peixe comum
+      e.emoji = EMOJIS_PEIXE[Math.floor((tempo*5)%EMOJIS_PEIXE.length)];
+      e.vx = dir * d.velPeixe;
+    }
+    return e;
+  }
+
+  function spawn(){
+    const d = dif();
+    const ehFaseDourada = (fase >= N_PARTIDA);
+    // define o alvo da fase JÁ (momento + peixe aleatório), pra as falsas aparecerem misturadas
+    if(!ehFaseDourada && !momentoDaFase){ momentoDaFase = sortearMomento(); peixeDaFase = PEIXES[Math.floor(Math.random()*PEIXES.length)]; }
+
+    if(!memoriaViva){
+      if(ehFaseDourada){ entidades.push(novaEntidade("dourado")); memoriaViva=true; return; }
+      // o alvo é bem escondido: aparece só às vezes, no meio de MUITOS obstáculos
+      if(Math.random() < 0.28){ entidades.push(novaEntidade("lembranca")); memoriaViva=true; return; }
+    }
+    // bônus (raros) e obstáculos (muitos)
+    if(Math.random() < 0.05){ entidades.push(novaEntidade("coracao")); return; }
+    if(Math.random() < 0.05){ entidades.push(novaEntidade("raio")); return; }
+    if(Math.random() < 0.10){ entidades.push(novaEntidade("polvo")); return; }   // polvo rastejando no fundo
+    if(momentoDaFase && Math.random() < 0.50){ entidades.push(novaEntidade("falso")); return; } // MUITAS iscas falsas
+    if(Math.random() < d.chanceLixo) entidades.push(novaEntidade("gato"));
+    else entidades.push(novaEntidade("peixe"));
+  }
+
+  // ---------- controle: soltar o anzol ----------
+  function acionar(){
+    if(estado !== "jogando") return;
+    if(anzol.ativo) return;
+    anzol.ativo = true; anzol.subindo=false;
+    anzol.comp = 0; anzol.presoX = barco.x; anzol.x = barco.x;
+    capturado = null;
+  }
+
+  function pegar(e){
+    // remove entidade da lista e resolve
+    capturado = e;
+    entidades = entidades.filter(x => x!==e);
+    anzol.subindo = true;
+    if(e.tipo==="lembranca" || e.tipo==="dourado"){
+      somPescar();
+    } else if(e.tipo==="coracao"){
+      ganharVida();
+      somPescar();
+    } else if(e.tipo==="raio"){
+      boostTimer = 600;   // 10 segundos (60fps) de barco rápido
+      somPescar();
+      toast("⚡ Turbo! Barco rápido por 10 segundos!", 1500);
+    } else {
+      perderVida();
+      if(e.tipo==="gato"){ miar(); toast("🙀 Ops! Solta "+(e.gatoArtigo||"o")+" "+(e.gatoNome||"gatinho")+"!"+avisoVidas(), 1700); }
+      else if(e.tipo==="falso"){ somDoido(); toast("🎭 Peixe falso! Fisga o que BRILHA ⭐"+avisoVidas(), 1700); }
+      else if(e.tipo==="polvo"){ somDoido(); toast("🐙 O polvo te enrolou!"+avisoVidas(), 1700); }
+      else { somDoido(); toast("🎣 Esse não brilhava!"+avisoVidas(), 1500); }
+    }
+    if(e.tipo==="lembranca") memoriaViva = false;
+    if(e.tipo==="dourado") memoriaViva = false;
+  }
+
+  function perderVida(){
+    vidas--;
+    combo = 0;   // pescou errado -> quebra a sequência
+    flashTimer = 18;
+    if(vidas <= 0){
+      vidas = 0;
+      // deixa a animação do anzol terminar e cai no game over
+      setTimeout(()=>{ if(estado==="jogando") mostrarGameOver(); }, 420);
+    }
+  }
+
+  // ---------- transições de tela ----------
+  function esconderTelas(){
+    ["telaInicio","telaPergunta","telaLembranca","telaVideo","telaGameOver","telaConquista","telaFinal"].forEach(t=>$(t).classList.add("escondido"));
+    pararEfeitos(); // corta miado/volta ao trocar de tela (não fica se mantendo)
+  }
+  function iniciarFase(){
+    esconderTelas();
+    estado="jogando";
+    momentoDaFase = null; peixeDaFase = null;   // nova fase = novo momento + novo peixe alvo
+    // as vidas NÃO enchem entre fases: é uma corrida só até o fim (pega ❤️ pra sobreviver)
+    entidades=[]; memoriaViva=false; capturado=null;
+    anzol.ativo=false; anzol.subindo=false; anzol.comp=0;
+    spawnTimer = 10;
+    // esquenta da reta final (últimas 3 perguntas) pra animar até as 10
+    const restam = N_PARTIDA - fase;
+    if(restam===3) setTimeout(()=>{ if(estado==="jogando") toast("🔥 Reta final! Faltam só 3 pra fechar as 10!", 2600); }, 350);
+    else if(restam===2) setTimeout(()=>{ if(estado==="jogando") toast("🔥🔥 Quase lá! Só mais 2!", 2600); }, 350);
+    else if(restam===1) setTimeout(()=>{ if(estado==="jogando") toast("🔥🔥🔥 ÚLTIMA pergunta! Vai que é sua! 💪", 2600); }, 350);
+  }
+  function iniciarJogo(){
+    if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+    tocarMusica();   // começa a música (clique = gesto do usuário, permite tocar)
+    fase = 0; vidas = CONFIG.vidas; boostTimer = 0;
+    combo = 0; melhorCombo = 0; desbloqueadas = [];   // zera sequência e álbum
+    momentosUsados = [];   // banco de perguntas fresco a cada partida
+    iniciarFase();
+  }
+  // ---- pergunta ao pescar a lembrança ----
+  function mostrarPergunta(){
+    if(!momentoDaFase) momentoDaFase = sortearMomento();
+    const Q = momentoDaFase;   // MESMO momento do peixe: pergunta e cartão combinam
+    perguntaAtual = Q;
+    tentativasErro = 0;        // zera as tentativas (2ª chance por pescada)
+    esconderTelas();
+    // foto do seu amor aparecendo na pescaria
+    const foto = $("pergFoto");
+    if(temImg(imgPesca)){
+      foto.src = imgPesca.src; foto.style.display="";
+      foto.classList.remove("surge"); void foto.offsetWidth; foto.classList.add("surge");
+    } else { foto.style.display="none"; }
+    $("pergTexto").textContent = Q.pergunta || "Você lembra desse momento?";
+
+    if(Q.resposta || Q.livre){
+      // ---- modo ESCREVER (ele digita) ----
+      $("pergOpcoes").classList.add("escondido");
+      $("pergEscrever").classList.remove("escondido");
+      const inp = $("pergInput");
+      inp.value = ""; inp.disabled = false;
+      inp.placeholder = Q.livre ? "Escreva o que você acha... 💛" : "Escreva a resposta aqui...";
+      $("pergDica").textContent = "";
+      setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 60);
+    } else {
+      // ---- modo MÚLTIPLA ESCOLHA ----
+      $("pergEscrever").classList.add("escondido");
+      const cont = $("pergOpcoes");
+      cont.classList.remove("escondido");
+      cont.innerHTML="";
+      const corr = (typeof Q.correta==="number") ? Q.correta : 0;
+      const ops = (Q.opcoes || ["Sim 💛","Talvez","Não"]).map((t,i)=>({texto:t, certa:i===corr}));
+      for(let i=ops.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const tmp=ops[i]; ops[i]=ops[j]; ops[j]=tmp; }
+      ops.forEach(op=>{
+        const b=document.createElement("button");
+        b.textContent=op.texto;
+        b.dataset.certa = op.certa ? "1" : "";
+        b.addEventListener("click", ()=>responder(b, cont));
+        cont.appendChild(b);
+      });
+    }
+    $("telaPergunta").classList.remove("escondido");
+    estado="pergunta";
+    somPescar();
+  }
+
+  // valida a resposta digitada (ignora maiúsculas, acentos e espaços)
+  function normaliza(s){
+    s = (s||"").toString().trim().toLowerCase().normalize("NFD");
+    let out = "";
+    for(const ch of s){ const c = ch.charCodeAt(0); if(c>=0x300 && c<=0x36f) continue; out += ch; } // tira acentos
+    return out.replace(/[^a-z0-9\s]/g,"").replace(/\s+/g," ").trim();
+  }
+  function respostaConfere(digitado, aceitas){
+    const d = normaliza(digitado);
+    if(!d) return false;
+    return aceitas.some(a=>{ const n=normaliza(a); return n && (d===n || d.includes(n)); });
+  }
+  function enviarResposta(){
+    if(estado!=="pergunta" || !perguntaAtual || !(perguntaAtual.resposta || perguntaAtual.livre)) return;
+    const val = $("pergInput").value;
+    // pergunta de opinião (livre): qualquer resposta escrita vale
+    const ok = perguntaAtual.livre
+      ? (normaliza(val).length > 0)
+      : respostaConfere(val, Array.isArray(perguntaAtual.resposta) ? perguntaAtual.resposta : [perguntaAtual.resposta]);
+    if(ok){
+      estado="respondendo";
+      $("pergInput").disabled = true;
+      somVitoria();
+      setTimeout(completarFase, 500);
+    } else if(perguntaAtual.livre){
+      // opinião em branco: só pede pra escrever (não joga de volta)
+      somDoido();
+      $("pergDica").textContent = "Escreve alguma coisinha 💛";
+      const box = $("pergEscrever");
+      box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+    } else {
+      // errou a resposta escrita: 1ª vez = segunda chance; 2ª vez = joga o peixe de volta
+      tentativasErro++;
+      somDoido();
+      if(tentativasErro < 2){
+        $("pergDica").textContent = "Quase! Tenta mais uma vez 💛";
+        $("pergInput").select();
+        const box = $("pergEscrever");
+        box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+      } else {
+        $("pergInput").disabled = true;
+        errouResposta();   // 2º erro = perde vida + peixe de volta
+      }
+    }
+  }
+  function responder(botao, cont){
+    if(estado!=="pergunta") return;
+    estado="respondendo"; // evita cliques duplos
+    const botoes = Array.from(cont.children);
+    botoes.forEach(b=>b.disabled=true);
+    if(botao.dataset.certa==="1"){
+      botao.classList.add("certa");
+      somVitoria();
+      setTimeout(completarFase, 600);
+    } else {
+      botao.classList.add("errada");
+      // mostra qual era a certa
+      botoes.forEach(b=>{ if(b.dataset.certa==="1") b.classList.add("certa"); });
+      somDoido();
+      setTimeout(errouResposta, 950);   // errou = perde vida + peixe de volta
+    }
+  }
+  function jogarPeixeDeVolta(){
+    esconderTelas();
+    memoriaViva = false;    // o peixe-lembrança volta pro mar e respawna
+    momentoDaFase = null;   // ...e volta com uma PERGUNTA NOVA aleatória (não repete a mesma)
+    if(videoVolta && videoVolta.getAttribute("src")){
+      estado = "video";     // pausa o jogo e mostra o vídeo (você jogando o peixe de volta)
+      $("telaVideo").classList.remove("escondido");
+      try{ videoVolta.currentTime = 0; videoVolta.play().catch(()=>{}); }catch(e){} // vídeo mudo em loop
+      tocarVolta();          // toca o ÁUDIO que você mandou junto com o vídeo
+      if(videoTimeout) clearTimeout(videoTimeout);
+      videoTimeout = setTimeout(fimDoVideoVolta, 4500); // segurança (o áudio tem ~3.6s)
+    } else {
+      voltarDepoisDoVolta();
+    }
+  }
+  function fimDoVideoVolta(){
+    if(estado!=="video") return;
+    if(videoTimeout){ clearTimeout(videoTimeout); videoTimeout=null; }
+    try{ videoVolta.pause(); }catch(e){}
+    pararEfeitos();   // corta o áudio do "volta pro mar"
+    $("telaVideo").classList.add("escondido");
+    voltarDepoisDoVolta();
+  }
+  function voltarDepoisDoVolta(){
+    estado = "jogando";
+    spawnTimer = 8;
+    toast("🌊 Errou! O peixe voltou pro mar."+avisoVidas(), 2200);
+  }
+  // texto de aviso das vidas (usado em toda perda)
+  function avisoVidas(){ return vidas<=0 ? "" : (vidas===1 ? " 🚨 ÚLTIMA VIDA!" : " ❤️×"+vidas); }
+  // errou a pergunta: perde uma vida; se zerou vai pro game over, senão joga o peixe de volta
+  function errouResposta(){
+    vidas--; combo = 0; flashTimer = 22;   // errou a pergunta -> quebra a sequência
+    if(vidas <= 0){ vidas = 0; mostrarGameOver(); return; }
+    jogarPeixeDeVolta();
+  }
+
+  function completarFase(){
+    // se foi o peixe DOURADO (10ª pergunta), acertou tudo -> tela de conquista + surpresa
+    if(fase >= N_PARTIDA){ mostrarConquista(); return; }
+    // acertou uma lembrança! guarda pra galeria final e conta a sequência
+    const L = momentoDaFase || {};
+    desbloqueadas.push(L);
+    combo++;
+    if(combo > melhorCombo) melhorCombo = combo;
+    // a cada 3 acertos seguidos: "em chamas" + coração extra
+    if(combo % 3 === 0){
+      const max = CONFIG.vidas + 2;
+      let msg = "🔥 "+combo+" seguidas! Você tá em chamas!";
+      if(vidas < max){ vidas++; msg += "  ❤️ +1"; }
+      somCombo(3 + combo/3);
+      toast(msg, 2200);
+    }
+    // mostra o cartão COERENTE com a pergunta que ele acabou de acertar
+    const foto = $("lembFoto");
+    const fotoSrc = (L.foto && L.foto.length) ? L.foto : (temImg(imgPesca) ? imgPesca.src : "");
+    if(fotoSrc){ foto.src = fotoSrc; foto.style.display=""; }
+    else { foto.style.display="none"; }
+    $("lembEmoji").textContent = L.emoji;
+    $("lembTitulo").textContent = L.titulo;
+    $("lembFrase").textContent = L.frase;
+    esconderTelas();
+    $("telaLembranca").classList.remove("escondido");
+    estado="lembranca";
+    somVitoria();
+    festinha();   // comemoração: chuvinha de confete no cartão
+  }
+  function proximaFase(){
+    fase++;
+    iniciarFase();
+  }
+  function mostrarGameOver(){
+    esconderTelas();
+    $("txtGameOver").textContent = "Os corações acabaram, "+CONFIG.jogador+" 💛";
+    $("telaGameOver").classList.remove("escondido");
+    estado="gameover";
+    somDoido();
+  }
+  // tela de CONQUISTA: "Você desbloqueou 10/10" + álbum das lembranças fisgadas
+  function mostrarConquista(){
+    esconderTelas();
+    $("conquistaTitulo").textContent = "Você desbloqueou "+N_PARTIDA+"/"+N_PARTIDA+" lembranças! 🏆";
+    const extra = melhorCombo>=3 ? ("Maior sequência: 🔥 "+melhorCombo+" seguidas!") : "Todas as nossas memórias, fisgadas por você 💛";
+    $("conquistaSub").textContent = extra;
+    const g = $("galeria"); g.innerHTML = "";
+    desbloqueadas.forEach(m=>{
+      const item = document.createElement("div"); item.className = "galItem";
+      if(m.foto && m.foto.length){
+        const im = document.createElement("img"); im.src = m.foto; im.alt = m.titulo || "";
+        item.appendChild(im);
+      } else {
+        const ph = document.createElement("div"); ph.className="galPh"; ph.textContent = m.emoji || "💛";
+        item.appendChild(ph);
+      }
+      const cap = document.createElement("span"); cap.textContent = m.titulo || "";
+      item.appendChild(cap);
+      g.appendChild(item);
+    });
+    $("telaConquista").classList.remove("escondido");
+    estado = "conquista";
+    soltarConfete();
+    somConquista();
+  }
+  function mostrarFinal(){
+    esconderTelas();
+    $("fraseRevelacao").textContent = CONFIG.fraseAntesDaRevelacao;
+    $("rRest").textContent = CONFIG.reserva.restaurante;
+    const local = CONFIG.reserva.local;
+    if(local){ $("rLocal").textContent = local; $("rLocalLinha").classList.remove("escondido"); }
+    else { $("rLocalLinha").classList.add("escondido"); }
+    $("rData").textContent = CONFIG.reserva.data;
+    $("rHora").textContent = CONFIG.reserva.hora;
+    $("rMsg").textContent  = CONFIG.reserva.mensagemFinal;
+    $("rAssin").textContent = "com amor, "+CONFIG.autora;
+    $("telaFinal").classList.remove("escondido");
+    estado="final";
+    soltarConfete();
+    somVitoria();
+    setTimeout(somVitoria, 380);
+  }
+
+  // ---------- atualização (lógica) ----------
+  function atualizar(){
+    tempo++;
+    if(flashTimer>0) flashTimer--;
+
+    if(estado!=="jogando"){ return; }
+    if(boostTimer>0) boostTimer--;   // conta o tempo do turbo ⚡
+
+    // barco: parado enquanto o anzol trabalha; senão, conforme o controle escolhido
+    if(!anzol.ativo){
+      const turbo = boostTimer > 0;
+      if(controle==="teclado"){
+        const v = turbo ? 7.5 : 1.7;
+        if(teclas.esq) barco.x -= v;
+        if(teclas.dir) barco.x += v;
+      } else if(controle==="mouse"){
+        barco.x += (mouseAlvoX - barco.x) * (turbo ? 0.4 : 0.055);  // bem devagar; ⚡ deixa rápido
+      } else {
+        barco.x += barco.dir * (turbo ? 3 : 0.8);   // modo automático (vai e volta)
+        if(barco.x > W-40){ barco.x = W-40; barco.dir=-1; }
+        if(barco.x < 40){ barco.x = 40; barco.dir=1; }
+      }
+      if(barco.x > W-40) barco.x = W-40;
+      if(barco.x < 40) barco.x = 40;
+    }
+
+    // spawn
+    spawnTimer--;
+    if(spawnTimer<=0){
+      spawn();
+      spawnTimer = dif().intervaloSpawn * (0.7 + Math.random()*0.6);
+    }
+
+    // mover entidades
+    for(const e of entidades){
+      e.x += e.vx;
+      e.bob += 0.05;
+      // gatinhos travessos E os peixes-alvo nadam em curvas (sobe e desce)
+      if((e.tipo==="gato" || e.tipo==="lembranca" || e.tipo==="dourado") && e.baseY!=null){
+        // o dourado (final) foge MAIS: maior amplitude e sobe/desce mais rápido
+        const amp = e.tipo==="dourado" ? 48 : (e.tipo==="lembranca" ? 34 : 26);
+        const vel = e.tipo==="dourado" ? 0.11 : 0.075;
+        e.y = e.baseY + Math.sin(tempo*vel + e.faseOnda)*amp;
+        if(e.y < SURF+22) e.y = SURF+22;
+        if(e.y > FUNDO-24) e.y = FUNDO-24;
+      }
+    }
+    // limpar as que saíram; se um alvo escapou, libera novo spawn
+    entidades = entidades.filter(e=>{
+      const fora = e.x < -50 || e.x > W+50;
+      if(fora && (e.tipo==="lembranca"||e.tipo==="dourado")) memoriaViva=false;
+      return !fora;
+    });
+
+    // anzol
+    if(anzol.ativo){
+      anzol.x = anzol.presoX;
+      if(!anzol.subindo){
+        anzol.comp += anzol.velDesce;
+        // colisão do bico do anzol com entidades
+        const bx = anzol.x, by = SURF + anzol.comp;
+        for(const e of entidades){
+          if(Math.abs(e.x - bx) < e.w*0.55 && Math.abs(e.y - by) < e.h*0.55){
+            pegar(e); break;
+          }
+        }
+        if(anzol.comp >= anzol.max){ anzol.subindo=true; }
+      } else {
+        anzol.comp -= anzol.velSobe;
+        if(anzol.comp <= 0){
+          anzol.comp=0; anzol.ativo=false;
+          // resolve captura ao voltar
+          if(capturado){
+            const c = capturado; capturado=null;
+            if(c.tipo==="dourado"){ mostrarFinal(); }        // já acertou as 10 -> revela a reserva
+            else if(c.tipo==="lembranca"){ mostrarPergunta(); }
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- desenho ----------
+  function px(x,y,w,h,cor){ ctx.fillStyle=cor; ctx.fillRect(x|0,y|0,w,h); }
+  function roundRectPath(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+  // desenha imagem cobrindo o retângulo (tipo object-fit: cover)
+  function drawCover(img,x,y,w,h){
+    const ir=img.naturalWidth/img.naturalHeight, rr=w/h; let sw,sh,sx,sy;
+    if(ir>rr){ sh=img.naturalHeight; sw=sh*rr; sx=(img.naturalWidth-sw)/2; sy=0; }
+    else { sw=img.naturalWidth; sh=sw/rr; sx=0; sy=(img.naturalHeight-sh)/2; }
+    ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+  }
+  // desenha imagem inteira centrada em (cx,cy) cabendo em maxw x maxh
+  function drawContain(img,cx,cy,maxw,maxh,flip){
+    const ir=img.naturalWidth/img.naturalHeight; let w=maxw, h=maxw/ir;
+    if(h>maxh){ h=maxh; w=maxh*ir; }
+    ctx.save(); ctx.translate(cx,cy); if(flip) ctx.scale(-1,1);
+    ctx.drawImage(img,-w/2,-h/2,w,h); ctx.restore();
+  }
+
+  let nuvens = [{x:80,y:34},{x:300,y:22},{x:480,y:46}];
+  function desenharCeu(){
+    // gradiente céu ensolarado
+    const g = ctx.createLinearGradient(0,0,0,SURF);
+    g.addColorStop(0,"#7ec8f0"); g.addColorStop(1,"#cdeafc");
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,SURF);
+    // sol pixelado com raios
+    const sx=545, sy=44;
+    px(sx-2,sy-18,4,6,"#ffe37a");
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4 + Math.sin(tempo*0.01)*0.05;
+      px(sx+Math.cos(a)*24-2, sy+Math.sin(a)*24-2,4,4,"#ffd23f");
+    }
+    px(sx-14,sy-14,28,28,"#ffd23f");
+    px(sx-10,sy-14,20,28,"#ffdd57");
+    px(sx-14,sy-10,28,20,"#ffdd57");
+    // nuvens pixel
+    for(const n of nuvens){
+      n.x -= 0.15; if(n.x<-60) n.x=W+40;
+      const c="#ffffff";
+      px(n.x,n.y,40,10,c); px(n.x+8,n.y-8,26,10,c); px(n.x+16,n.y-14,16,10,c);
+    }
+  }
+  function desenharMar(){
+    const g = ctx.createLinearGradient(0,SURF,0,H);
+    g.addColorStop(0,"#1f9fd6"); g.addColorStop(1,"#0a4f7a");
+    ctx.fillStyle=g; ctx.fillRect(0,SURF,W,H-SURF);
+    // ondinhas na superfície
+    ctx.fillStyle="rgba(255,255,255,.5)";
+    for(let x=0;x<W;x+=16){
+      const yy = SURF-2 + Math.sin((x+tempo*2)*0.08)*2;
+      ctx.fillRect(x, yy, 8, 2);
+    }
+    // areia do fundo
+    px(0,FUNDO,W,H-FUNDO,"#e3c07a");
+    ctx.fillStyle="#cda05a";
+    for(let x=0;x<W;x+=14){ px(x, FUNDO+ (x%28===0?4:8), 6,4,"#cda05a"); }
+    // algas
+    ctx.fillStyle="#2e8b57";
+    for(let x=30;x<W;x+=90){
+      const sway = Math.sin((tempo+x)*0.03)*3;
+      px(x+sway,FUNDO-14,4,14,"#2e8b57");
+      px(x+6-sway,FUNDO-20,4,20,"#3fa268");
+    }
+  }
+  function desenharBarco(){
+    const bx = barco.x|0;
+    const by = (barco.y + Math.sin(tempo*0.06)*2)|0;
+    // casco
+    px(bx-24,by,48,10,"#8a3b1e");
+    px(bx-20,by+10,40,6,"#6e2f16");
+    // faixa
+    px(bx-24,by,48,3,"#e8b04b");
+    // mastro + velinha triangular (blocos)
+    px(bx-1,by-26,3,26,"#5c3620");
+    for(let i=0;i<7;i++){ px(bx+2, by-26+i*3, 3+i*2, 3, i%2? "#ff6f61":"#ffd23f"); }
+    // capitão = foto do seu amor recortada, de pé no barquinho (sem moldura)
+    if(temImg(imgBarco)){
+      drawContain(imgBarco, bx, by-13, 30, 32, false);
+    } else {
+      px(bx-14,by-14,8,10,"#f0c27a");   // corpo
+      px(bx-13,by-20,6,6,"#5b3b18");    // cabeça
+      px(bx-6,by-12,10,2,"#5c3620");    // vara
+    }
+    // linha do anzol sai do bico da vara
+    anzol.baseX = bx+4; anzol.baseY = by-10;
+  }
+  function desenharAnzol(){
+    if(!anzol.ativo && anzol.comp<=0){
+      // linha curtinha parada saindo da vara
+      const x = barco.x+4;
+      px(x, (barco.y+Math.sin(tempo*0.06)*2)-10, 1, 14, "#eee");
+      px(x-2, (barco.y)+6, 4,3,"#cfd6dd");
+      return;
+    }
+    const x = anzol.x|0;
+    const topo = SURF - 6;
+    const bico = SURF + anzol.comp;
+    ctx.strokeStyle="rgba(240,240,240,.9)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x+.5, (barco.y)-8); ctx.lineTo(x+.5, bico); ctx.stroke();
+    // anzol
+    px(x-1,bico-4,3,6,"#dfe6ec");
+    px(x-3,bico+1,4,3,"#cfd6dd");
+    // item preso subindo
+    if(capturado){
+      ctx.font="20px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(capturado.emoji, x, bico+10);
+    }
+  }
+  function desenharEntidade(e){
+    const y = e.y + Math.sin(e.bob)*3;
+    // gatinho: imagem transparente, virado pro lado do movimento
+    if(e.tipo==="gato" && temImg(imgGatos[e.gatoIdx||0])){
+      drawContain(imgGatos[e.gatoIdx||0], e.x, y, e.w+8, e.h+8, e.dir===-1);
+      return;
+    }
+    // isca FALSA: mesmo ícone do alvo, cor trocada (sem brilho nem ⭐)
+    if(e.tipo==="falso"){
+      ctx.save();
+      ctx.translate(e.x, y);
+      if(e.dir===-1) ctx.scale(-1,1);
+      ctx.filter = "hue-rotate("+(e.hue||120)+"deg) saturate(1.7)";
+      ctx.font = (e.w>=40?"30px":"24px")+" serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(e.emoji, 0, 0);
+      ctx.restore();
+      return;
+    }
+    // brilho rosa do peixe-coração bônus
+    if(e.tipo==="coracao"){
+      const r = 14 + Math.sin(tempo*0.2)*3;
+      const grd = ctx.createRadialGradient(e.x,y,2,e.x,y,r);
+      grd.addColorStop(0,"rgba(255,120,150,.85)"); grd.addColorStop(1,"rgba(255,120,150,0)");
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(e.x,y,r,0,7); ctx.fill();
+    }
+    // brilho amarelo do power-up ⚡
+    if(e.tipo==="raio"){
+      const r = 15 + Math.sin(tempo*0.28)*4;
+      const grd = ctx.createRadialGradient(e.x,y,2,e.x,y,r);
+      grd.addColorStop(0,"rgba(255,225,60,.9)"); grd.addColorStop(1,"rgba(255,225,60,0)");
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(e.x,y,r,0,7); ctx.fill();
+    }
+    // brilho do alvo
+    if(e.tipo==="lembranca" || e.tipo==="dourado"){
+      const r = 16 + Math.sin(tempo*0.15)*3;
+      const grd = ctx.createRadialGradient(e.x,y,2,e.x,y,r);
+      grd.addColorStop(0, e.tipo==="dourado" ? "rgba(255,210,63,.9)":"rgba(255,255,180,.85)");
+      grd.addColorStop(1,"rgba(255,255,150,0)");
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(e.x,y,r,0,7); ctx.fill();
+    }
+    ctx.save();
+    ctx.translate(e.x, y);
+    if(e.dir===-1) ctx.scale(-1,1); // vira o peixe pro lado do movimento
+    if(e.tipo==="dourado") ctx.filter = "sepia(1) saturate(6) hue-rotate(10deg) brightness(1.35)"; // amarelo-DOURADO
+    ctx.font = (e.tipo==="dourado"?"34px":(e.w>=40?"30px":"24px"))+" serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(e.emoji, 0, 0);
+    ctx.restore();
+    // estrelinha no alvo
+    if(e.tipo==="lembranca" || e.tipo==="dourado"){
+      ctx.font="14px serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("⭐", e.x, y - e.h*0.6);
+    }
+  }
+  function desenharHUD(){
+    // corações
+    ctx.font="18px serif"; ctx.textAlign="left"; ctx.textBaseline="top";
+    const slots = Math.max(CONFIG.vidas, vidas);
+    for(let i=0;i<slots;i++){
+      ctx.globalAlpha = i<vidas?1:0.25;
+      ctx.fillText("❤️", 8+i*22, 8);
+    }
+    ctx.globalAlpha=1;
+    // fase / lembranças
+    ctx.font="bold 13px 'Trebuchet MS',sans-serif";
+    ctx.fillStyle="rgba(0,0,0,.35)";
+    const ehDourada = fase>=N_PARTIDA;
+    const txt = ehDourada ? "⭐ FINAL!" : ("Pergunta "+(fase+1)+" / "+N_PARTIDA);
+    const tw = ctx.measureText(txt).width;
+    ctx.fillRect(W-tw-16, 8, tw+10, 20);
+    ctx.fillStyle="#fff"; ctx.textAlign="right";
+    ctx.fillText(txt, W-10, 12);
+    // dica do alvo
+    ctx.textAlign="center"; ctx.font="12px 'Trebuchet MS',sans-serif";
+    ctx.fillStyle="rgba(0,0,0,.3)";
+    const dica = ehDourada ? "Fisga o peixe DOURADO pra revelar a surpresa! ⭐" : "Fisga o "+ (peixeDaFase||"🐟") +" que BRILHA ⭐ (cuidado com os falsos e gatinhos!)";
+    const dw = ctx.measureText(dica).width;
+    ctx.fillRect(W/2-dw/2-6, 8, dw+12, 18);
+    ctx.fillStyle="#fff"; ctx.fillText(dica, W/2, 10);
+    // indicador do turbo ⚡
+    let linhaY = 30;
+    if(boostTimer>0){
+      const seg = Math.ceil(boostTimer/60);
+      ctx.font="bold 14px 'Trebuchet MS',sans-serif"; ctx.textAlign="left"; ctx.textBaseline="top";
+      const txtB = "⚡ "+seg+"s";
+      const bw = ctx.measureText(txtB).width;
+      ctx.fillStyle="rgba(230,160,20,.92)"; ctx.fillRect(8, linhaY, bw+14, 20);
+      ctx.fillStyle="#fff"; ctx.fillText(txtB, 15, linhaY+3);
+      linhaY += 24;
+    }
+    // indicador de sequência 🔥 (a partir de 2 seguidas)
+    if(combo>=2){
+      ctx.font="bold 14px 'Trebuchet MS',sans-serif"; ctx.textAlign="left"; ctx.textBaseline="top";
+      const txtC = "🔥 "+combo+" seguidas";
+      const cw = ctx.measureText(txtC).width;
+      ctx.fillStyle="rgba(225,70,20,.92)"; ctx.fillRect(8, linhaY, cw+14, 20);
+      ctx.fillStyle="#fff"; ctx.fillText(txtC, 15, linhaY+3);
+    }
+  }
+
+  function desenhar(){
+    ctx.setTransform(scaleX,0,0,scaleY,0,0); // desenha em coords 640x360, escala p/ a tela
+    desenharCeu();
+    desenharMar();
+    // entidades atrás do barco/linha
+    for(const e of entidades) desenharEntidade(e);
+    desenharBarco();
+    desenharAnzol();
+    if(estado==="jogando" || estado==="lembranca") desenharHUD();
+    // flash vermelho ao perder vida
+    if(flashTimer>0){
+      ctx.fillStyle="rgba(220,40,40,"+(flashTimer/18*0.35)+")";
+      ctx.fillRect(0,0,W,H);
+    }
+  }
+
+  // ---------- loop ----------
+  function loop(){
+    atualizar();
+    desenhar();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- input ----------
+  // controle do barquinho: mouse/dedo movem o barco; setas ou A/D também.
+  // Sem tocar em nada, ele vai e volta sozinho (modo "auto").
+  function logicalX(clientX){
+    const r = canvas.getBoundingClientRect();
+    return Math.max(0, Math.min(W, (clientX - r.left) / r.width * W));
+  }
+  // O barco NÃO segue mais o mouse — só se move pelas setas (← →) ou A/D.
+  function ondeTocar(ev){
+    ev.preventDefault();
+    acionar();  // clique/toque só solta o anzol da posição ATUAL do barco
+  }
+  canvas.addEventListener("pointerdown", ondeTocar);
+  // teclado: espaço = anzol; setas ou A/D = mover o barco (não enquanto digita a resposta)
+  window.addEventListener("keydown", e=>{
+    const t = e.target;
+    if(t && (t.tagName==="INPUT" || t.tagName==="TEXTAREA" || t.isContentEditable)) return;
+    if(e.code==="Space"){ e.preventDefault(); acionar(); }
+    else if(e.code==="ArrowLeft" || e.code==="KeyA"){ e.preventDefault(); teclas.esq=true; controle="teclado"; }
+    else if(e.code==="ArrowRight" || e.code==="KeyD"){ e.preventDefault(); teclas.dir=true; controle="teclado"; }
+  });
+  window.addEventListener("keyup", e=>{
+    if(e.code==="ArrowLeft" || e.code==="KeyA") teclas.esq=false;
+    if(e.code==="ArrowRight" || e.code==="KeyD") teclas.dir=false;
+  });
+
+  // botões
+  $("btnComecar").addEventListener("click", iniciarJogo);
+  $("btnProxima").addEventListener("click", proximaFase);
+  $("btnVerSurpresa").addEventListener("click", mostrarFinal);   // conquista -> revelação da surpresa
+  $("btnTentarDeNovo").addEventListener("click", iniciarJogo); // recomeça o jogo TODO desde a 1ª lembrança
+  $("btnJogarDeNovo").addEventListener("click", iniciarJogo);
+  // pergunta de escrever
+  $("pergEnviar").addEventListener("click", enviarResposta);
+  $("pergInput").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); enviarResposta(); } });
+  // botão de som (liga/desliga música e efeitos)
+  $("btnSom").addEventListener("click", ()=>{
+    somLigado = !somLigado;
+    $("btnSom").textContent = somLigado ? "🔊" : "🔇";
+    if(somLigado){ audioMusica.muted=false; tocarMusica(); }
+    else { audioMusica.pause(); }
+  });
+
+  // textos iniciais dinâmicos
+  $("subInicio").textContent = "Uma surpresa da "+CONFIG.autora+" pro "+CONFIG.jogador+" 💛";
+  // foto do casal na tela inicial (se você tiver colocado uma)
+  if(CONFIG.fotos && CONFIG.fotos.casal){
+    $("fotoCasal").src = CONFIG.fotos.casal;
+    $("fotoCasal").classList.remove("escondido");
+    $("emojiInicio").classList.add("escondido");
+  }
+
+  loop();
+})();
+</script>
+</body>
+</html>

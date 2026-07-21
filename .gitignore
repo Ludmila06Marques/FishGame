@@ -1,0 +1,29 @@
+# === Arquivo PESSOAL com fotos/áudios/vídeo embutidos — NUNCA versionar ===
+pescaria.html
+
+# Qualquer outra versão personalizada
+pescaria-*.html
+*.pessoal.html
+
+# Mídias privadas (fotos/áudios/vídeos originais)
+*.heic
+*.HEIC
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.mp3
+*.wav
+*.m4a
+*.mp4
+*.mov
+*.webm
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+.vscode/
+.idea/
